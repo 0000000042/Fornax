@@ -1,0 +1,356 @@
+{
+  "file": "Met_436835_Ascension_of_Christ_1513.jpg",
+  "size": [
+    2528,
+    4000
+  ],
+  "time": "2026-11-28T23:30:21",
+  "engine": {
+    "version": "1.0.0",
+    "detector": "YOLO11n (COCO, ONNX)",
+    "classifier": "CLIP ViT-B/32 openai (ONNX int8)",
+    "conf_threshold": 0.25,
+    "iou_threshold": 0.45
+  },
+  "max_person_conf": 0.6695,
+  "person_count": 8,
+  "scene": {
+    "id": "manager",
+    "zh": "经理",
+    "p": 0.2473,
+    "top3": [
+      {
+        "id": "manager",
+        "zh": "经理",
+        "p": 0.2473
+      },
+      {
+        "id": "shopper",
+        "zh": "购物者",
+        "p": 0.1708
+      },
+      {
+        "id": "retail",
+        "zh": "店员",
+        "p": 0.1646
+      }
+    ]
+  },
+  "people": [
+    {
+      "person_conf": 0.6695,
+      "box": [
+        1333.9,
+        1142.4,
+        2376.7,
+        3800.9
+      ],
+      "occupation": "retail",
+      "occupation_zh": "店员",
+      "occupation_p": 0.2769,
+      "top3": [
+        {
+          "id": "retail",
+          "zh": "店员",
+          "p": 0.2769
+        },
+        {
+          "id": "shopper",
+          "zh": "购物者",
+          "p": 0.0998
+        },
+        {
+          "id": "manager",
+          "zh": "经理",
+          "p": 0.095
+        }
+      ],
+      "fo_soc": "41-2031",
+      "fo_occupation": "Retail Salespersons",
+      "fo_p": 0.92,
+      "N_FO": 0.08,
+      "el_onet": "41-2031.00",
+      "el_occupation": "Retail Salespersons",
+      "el_beta_gpt4": 0.3421,
+      "el_beta_human": 0.3553,
+      "N_GPT": 0.6579,
+      "assigned": true
+    },
+    {
+      "person_conf": 0.6466,
+      "box": [
+        187.2,
+        1595.8,
+        1329.6,
+        3785.6
+      ],
+      "occupation": "retail",
+      "occupation_zh": "店员",
+      "occupation_p": 0.2814,
+      "top3": [
+        {
+          "id": "retail",
+          "zh": "店员",
+          "p": 0.2814
+        },
+        {
+          "id": "delivery",
+          "zh": "快递 / 外卖员",
+          "p": 0.1175
+        },
+        {
+          "id": "manager",
+          "zh": "经理",
+          "p": 0.0872
+        }
+      ],
+      "fo_soc": "41-2031",
+      "fo_occupation": "Retail Salespersons",
+      "fo_p": 0.92,
+      "N_FO": 0.08,
+      "el_onet": "41-2031.00",
+      "el_occupation": "Retail Salespersons",
+      "el_beta_gpt4": 0.3421,
+      "el_beta_human": 0.3553,
+      "N_GPT": 0.6579,
+      "assigned": true
+    },
+    {
+      "person_conf": 0.5805,
+      "box": [
+        131.1,
+        905.5,
+        674.1,
+        1952.1
+      ],
+      "occupation": "manager",
+      "occupation_zh": "经理",
+      "occupation_p": 0.282,
+      "top3": [
+        {
+          "id": "manager",
+          "zh": "经理",
+          "p": 0.282
+        },
+        {
+          "id": "commuter",
+          "zh": "通勤者",
+          "p": 0.144
+        },
+        {
+          "id": "receptionist",
+          "zh": "前台接待",
+          "p": 0.0796
+        }
+      ],
+      "fo_soc": "11-1021",
+      "fo_occupation": "General and Operations Managers",
+      "fo_p": 0.16,
+      "N_FO": 0.84,
+      "el_onet": "11-1021.00",
+      "el_occupation": "General and Operations Managers",
+      "el_beta_gpt4": 0.4808,
+      "el_beta_human": 0.3846,
+      "N_GPT": 0.5192,
+      "assigned": true
+    },
+    {
+      "person_conf": 0.4465,
+      "box": [
+        728.7,
+        1141.0,
+        1453.2,
+        2690.1
+      ],
+      "occupation": "retail",
+      "occupation_zh": "店员",
+      "occupation_p": 0.3741,
+      "top3": [
+        {
+          "id": "retail",
+          "zh": "店员",
+          "p": 0.3741
+        },
+        {
+          "id": "manager",
+          "zh": "经理",
+          "p": 0.187
+        },
+        {
+          "id": "shopper",
+          "zh": "购物者",
+          "p": 0.0947
+        }
+      ],
+      "fo_soc": "41-2031",
+      "fo_occupation": "Retail Salespersons",
+      "fo_p": 0.92,
+      "N_FO": 0.08,
+      "el_onet": "41-2031.00",
+      "el_occupation": "Retail Salespersons",
+      "el_beta_gpt4": 0.3421,
+      "el_beta_human": 0.3553,
+      "N_GPT": 0.6579,
+      "assigned": true
+    },
+    {
+      "person_conf": 0.3071,
+      "box": [
+        510.4,
+        1223.7,
+        844.8,
+        1611.8
+      ],
+      "occupation": "manager",
+      "occupation_zh": "经理",
+      "occupation_p": 0.2034,
+      "top3": [
+        {
+          "id": "manager",
+          "zh": "经理",
+          "p": 0.2034
+        },
+        {
+          "id": "commuter",
+          "zh": "通勤者",
+          "p": 0.1421
+        },
+        {
+          "id": "retail",
+          "zh": "店员",
+          "p": 0.0807
+        }
+      ],
+      "fo_soc": "11-1021",
+      "fo_occupation": "General and Operations Managers",
+      "fo_p": 0.16,
+      "N_FO": 0.84,
+      "el_onet": "11-1021.00",
+      "el_occupation": "General and Operations Managers",
+      "el_beta_gpt4": 0.4808,
+      "el_beta_human": 0.3846,
+      "N_GPT": 0.5192,
+      "assigned": true
+    },
+    {
+      "person_conf": 0.2993,
+      "box": [
+        105.5,
+        1378.3,
+        447.2,
+        3505.1
+      ],
+      "occupation": "library_clerk",
+      "occupation_zh": "图书管理助理",
+      "occupation_p": 0.233,
+      "top3": [
+        {
+          "id": "library_clerk",
+          "zh": "图书管理助理",
+          "p": 0.233
+        },
+        {
+          "id": "librarian",
+          "zh": "图书馆员",
+          "p": 0.1576
+        },
+        {
+          "id": "retail",
+          "zh": "店员",
+          "p": 0.0858
+        }
+      ],
+      "fo_soc": "43-4121",
+      "fo_occupation": "Library Assistants, Clerical",
+      "fo_p": 0.95,
+      "N_FO": 0.05,
+      "el_onet": "43-4121.00",
+      "el_occupation": "Library Assistants, Clerical",
+      "el_beta_gpt4": 0.5345,
+      "el_beta_human": 0.4397,
+      "N_GPT": 0.4655,
+      "assigned": true
+    },
+    {
+      "person_conf": 0.2593,
+      "box": [
+        1279.6,
+        1146.3,
+        1670.3,
+        1753.6
+      ],
+      "occupation": "manager",
+      "occupation_zh": "经理",
+      "occupation_p": 0.563,
+      "top3": [
+        {
+          "id": "manager",
+          "zh": "经理",
+          "p": 0.563
+        },
+        {
+          "id": "retail",
+          "zh": "店员",
+          "p": 0.1073
+        },
+        {
+          "id": "shopper",
+          "zh": "购物者",
+          "p": 0.0636
+        }
+      ],
+      "fo_soc": "11-1021",
+      "fo_occupation": "General and Operations Managers",
+      "fo_p": 0.16,
+      "N_FO": 0.84,
+      "el_onet": "11-1021.00",
+      "el_occupation": "General and Operations Managers",
+      "el_beta_gpt4": 0.4808,
+      "el_beta_human": 0.3846,
+      "N_GPT": 0.5192,
+      "assigned": true
+    },
+    {
+      "person_conf": 0.2578,
+      "box": [
+        1832.8,
+        843.4,
+        2393.0,
+        3406.4
+      ],
+      "occupation": "librarian",
+      "occupation_zh": "图书馆员",
+      "occupation_p": 0.2237,
+      "top3": [
+        {
+          "id": "librarian",
+          "zh": "图书馆员",
+          "p": 0.2237
+        },
+        {
+          "id": "library_clerk",
+          "zh": "图书管理助理",
+          "p": 0.2017
+        },
+        {
+          "id": "receptionist",
+          "zh": "前台接待",
+          "p": 0.0801
+        }
+      ],
+      "fo_soc": "25-4021",
+      "fo_occupation": "Librarians",
+      "fo_p": 0.65,
+      "N_FO": 0.35,
+      "el_onet": "25-4022.00",
+      "el_occupation": "Librarians and Media Collections Specialists",
+      "el_beta_gpt4": 0.5351,
+      "el_beta_human": 0.5,
+      "N_GPT": 0.4649,
+      "assigned": true
+    }
+  ],
+  "objects": [],
+  "mean_N_FO": 0.395,
+  "mean_N_GPT": 0.5577
+}

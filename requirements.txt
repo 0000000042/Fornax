@@ -1,0 +1,10 @@
+# 运行（Windows 已打包在 runtime.zip）
+numpy
+onnxruntime
+pillow
+
+# 仅在重新导出模型、重算文本向量时需要
+torch
+open_clip_torch
+ultralytics
+onnx

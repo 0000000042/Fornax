@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>存在必要性.exe</title>
+<style>
+:root{
+  --luna1:#0a246a;--luna2:#3a6ea5;--lunaT1:#0058ee;--lunaT2:#3c8cfd;--lunaT3:#0047d2;
+  --xpbg:#ece9d8;--xpline:#919b9c;--green1:#2f9e2f;--green2:#5fd05f;
+  --crt:#06110b;--neon:#39ff88;--amber:#ffb000;--red:#ff3b3b;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font:13px Tahoma,"Microsoft YaHei","Segoe UI",sans-serif;color:#000;
+  background:
+    radial-gradient(ellipse at 50% 120%,#2b7bd6 0%,#1450a3 40%,#0b2a63 75%,#050c22 100%);
+  overflow:hidden;
+}
+/* 复古未来：远处的透视网格地平线 */
+body:before{
+  content:"";position:fixed;left:-50%;right:-50%;bottom:-10%;height:55%;
+  background:
+    repeating-linear-gradient(90deg,rgba(57,255,136,.18) 0 1px,transparent 1px 60px),
+    repeating-linear-gradient(0deg,rgba(57,255,136,.18) 0 1px,transparent 1px 40px);
+  transform:perspective(420px) rotateX(62deg);transform-origin:50% 100%;pointer-events:none;
+}
+body:after{
+  content:"";position:fixed;left:50%;top:6%;width:420px;height:420px;margin-left:-210px;border-radius:50%;
+  background:linear-gradient(180deg,#ffd36b 0%,#ff7a59 45%,#d2358c 100%);
+  -webkit-mask:repeating-linear-gradient(180deg,#000 0 18px,transparent 18px 24px);
+  mask:repeating-linear-gradient(180deg,#000 0 18px,transparent 18px 24px);
+  opacity:.35;pointer-events:none;z-index:0;
+}
+.win{
+  position:absolute;inset:28px 28px 64px 28px;z-index:2;display:flex;flex-direction:column;
+  background:var(--xpbg);border:1px solid #0831d9;border-radius:8px 8px 0 0;
+  box-shadow:0 0 0 1px #001ea0,0 18px 50px rgba(0,0,0,.55),0 0 60px rgba(57,255,136,.12);
+}
+.title{
+  height:30px;display:flex;align-items:center;gap:8px;padding:0 6px 0 8px;color:#fff;font-weight:bold;
+  font-size:14px;text-shadow:1px 1px #0f1f6b;border-radius:7px 7px 0 0;
+  background:linear-gradient(180deg,#0997ff 0%,var(--lunaT1) 8%,var(--lunaT2) 40%,var(--lunaT1) 88%,var(--lunaT3) 100%);
+}
+.title .ico{width:18px;height:18px;border-radius:3px;background:conic-gradient(var(--red) 0 25%,var(--neon) 0 50%,var(--amber) 0 75%,#3c8cfd 0);box-shadow:0 0 6px var(--neon)}
+.title .sp{flex:1}
+.tb{width:22px;height:22px;border-radius:3px;border:1px solid #fff;display:grid;place-items:center;font:bold 12px Tahoma;cursor:pointer;
+  background:linear-gradient(180deg,#5b9bff,#2463e0);color:#fff}
+.tb.x{background:linear-gradient(180deg,#f19a7f,#c8411c)}
+.menu{display:flex;gap:16px;padding:3px 10px;border-bottom:1px solid #fff;box-shadow:0 1px 0 var(--xpline)}
+.menu span{cursor:default}
+.body{flex:1;display:flex;min-height:0}
+.side{
+  width:300px;padding:10px;display:flex;flex-direction:column;gap:10px;overflow:auto;
+  background:linear-gradient(180deg,#7ba2e7 0%,#6375d6 100%);
+}
+.panel{background:#fff;border-radius:4px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.panel h3{margin:0;padding:6px 10px;font-size:12px;color:#215dc6;
+  background:linear-gradient(90deg,#fff 0%,#c6d3f7 100%)}
+.panel .c{padding:8px 10px;display:flex;flex-direction:column;gap:7px}
+.drop{
+  border:2px dashed #3c8cfd;border-radius:4px;padding:16px 8px;text-align:center;color:#215dc6;cursor:pointer;
+  background:repeating-linear-gradient(45deg,#f4f8ff 0 8px,#eaf1ff 8px 16px)
+}
+.drop.on{border-color:var(--green1);background:#eaffea}
+button.xp{
+  font:12px Tahoma,"Microsoft YaHei";padding:4px 12px;border-radius:3px;border:1px solid #003c74;cursor:pointer;
+  background:linear-gradient(180deg,#fff 0%,#ecebe6 86%,#d6d0c5 100%)
+}
+button.xp:hover{box-shadow:inset 0 0 0 2px #f8b33c}
+button.go{
+  color:#fff;font-weight:bold;border:1px solid #1e5f1e;border-radius:10px;
+  background:linear-gradient(180deg,var(--green2),var(--green1) 55%,#217a21);text-shadow:1px 1px #1e5f1e
+}
+input[type=text]{font:12px Tahoma;padding:3px 5px;border:1px solid #7f9db9;width:100%}
+.row{display:flex;gap:6px;align-items:center}
+.small{font-size:11px;color:#444;line-height:1.45}
+.bar{height:14px;border:1px solid #7f9db9;background:#fff;padding:1px}
+.bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#3c8cfd 0 8px,transparent 8px 10px)}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--crt);position:relative}
+.main:after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 1px,transparent 1px 3px)}
+.hud{font:12px Consolas,"Courier New",monospace;color:var(--neon);padding:8px 12px;border-bottom:1px solid #134a2a;
+  text-shadow:0 0 6px rgba(57,255,136,.7);display:flex;gap:18px;flex-wrap:wrap}
+.hud b{color:var(--amber)}
+.list{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:14px}
+.card{border:1px solid #1f6b3e;background:rgba(10,30,18,.85);color:#c9ffd9;display:flex;gap:12px;padding:10px;
+  font:12px Consolas,"Microsoft YaHei",monospace;box-shadow:0 0 16px rgba(57,255,136,.08) inset}
+.card img{width:46%;max-height:420px;object-fit:contain;background:#000;cursor:zoom-in;border:1px solid #134a2a}
+.card .meta{flex:1;min-width:0}
+.card h4{margin:0 0 6px;color:var(--amber);font-size:13px}
+.big{font-size:28px;color:var(--red);text-shadow:0 0 10px rgba(255,59,59,.6);margin:4px 0 8px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid #134a2a;padding:3px 4px;text-align:left;vertical-align:top}
+th{color:var(--amber);font-weight:normal}
+.n{color:var(--red)}
+.empty{color:#4c8a64;text-align:center;margin-top:18%;font:14px Consolas,"Microsoft YaHei"}
+.status{height:24px;display:flex;align-items:center;gap:2px;padding:0 3px;border-top:1px solid #fff;font-size:11px}
+.status div{border:1px solid;border-color:var(--xpline) #fff #fff var(--xpline);padding:2px 6px;flex:1;white-space:nowrap;overflow:hidden}
+.task{position:fixed;left:0;right:0;bottom:0;height:34px;z-index:3;display:flex;align-items:center;
+  background:linear-gradient(180deg,#3168d5 0%,#4993e6 8%,#2157d7 40%,#1941a5 100%);box-shadow:0 -1px #0c37a5}
+.start{height:34px;padding:0 22px 0 12px;display:flex;align-items:center;gap:6px;color:#fff;font:italic bold 17px "Franklin Gothic Medium",Tahoma;
+  border-radius:0 12px 12px 0;text-shadow:1px 1px 2px #134013;
+  background:linear-gradient(180deg,#3c9c3c 0%,#56c056 12%,#3a9e3a 50%,#2a8a2a 100%)}
+.tray{margin-left:auto;height:34px;padding:0 14px;display:flex;align-items:center;color:#fff;font-size:12px;
+  background:linear-gradient(180deg,#0c8fe6,#1290e8 10%,#0e6fd0);border-left:1px solid #0a4fb3}
+.zoom{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.88);display:none;place-items:center;cursor:zoom-out}
+.zoom img{max-width:96vw;max-height:94vh}
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="title"><div class="ico"></div>存在必要性.exe — Necessity Terminal<div class="sp"></div>
+    <div class="tb" title="打开输出文件夹" onclick="openOut()">▣</div>
+    <div class="tb x" title="退出" onclick="quitApp()">✕</div></div>
+  <div class="menu"><span>文件(F)</span><span>编辑(E)</span><span>查看(V)</span><span>判决(J)</span><span>帮助(H)</span></div>
+  <div class="body">
+    <div class="side">
+      <div class="panel"><h3>▸ 单张 / 多张照片</h3><div class="c">
+        <div class="drop" id="drop" onclick="pick.click()">把照片拖到这里<br><span class="small">或点击选择（可多选）</span></div>
+        <input id="pick" type="file" accept="image/*" multiple hidden>
+      </div></div>
+      <div class="panel"><h3>▸ 整个文件夹批处理</h3><div class="c">
+        <input type="text" id="folder" placeholder="粘贴文件夹路径，例如 D:\照片\捷运早高峰">
+        <button class="xp go" onclick="batch()">开始审判</button>
+        <div class="bar"><i id="prog"></i></div>
+        <div class="small" id="bstat">待机</div>
+      </div></div>
+      <div class="panel"><h3>▸ 设置</h3><div class="c">
+        <div class="row"><span>person 阈值</span><input type="range" id="conf" min="0.05" max="0.9" step="0.05" value="0.25" style="flex:1"><span id="confv">0.25</span></div>
+        <label class="row"><input type="checkbox" id="obj" checked> 显示其他物体（灰框）</label>
+        <button class="xp" onclick="openOut()">打开输出文件夹</button>
+      </div></div>
+      <div class="panel"><h3>▸ 判决依据</h3><div class="c small" id="about">
+        <b>N_FO</b> = 1 − Frey &amp; Osborne (2013) 计算机化概率，702 个职业。<br>
+        <b>N_GPT</b> = 1 − Eloundou et al. (2023) 中由 GPT-4 评定的 β 暴露度。<br>
+        职业由 CLIP 根据外观和场景猜测；通勤、逛街等非劳动状态无法指派职业，改用全部职业平均。<br>
+        数字越低 = 机器认为越不需要你。
+      </div></div>
+    </div>
+    <div class="main">
+      <div class="hud"><span>SYS <b id="ver">--</b></span><span>DETECTOR <b>YOLO11n</b></span><span>CLASSIFIER <b>CLIP ViT-B/32</b></span><span>JUDGED <b id="cnt">0</b></span><span id="clock"></span></div>
+      <div class="list" id="list"><div class="empty" id="empty">&gt; 等待输入 ……<br><br>person: --<br>存在必要性: --</div></div>
+    </div>
+  </div>
+  <div class="status"><div id="st">就绪</div><div id="outd" style="flex:2"></div></div>
+</div>
+<div class="task"><div class="start">⊞ 开始</div><div class="tray" id="tray"></div></div>
+<div class="zoom" id="zoom" onclick="this.style.display='none'"><img id="zimg"></div>
+<script>
+const $=s=>document.querySelector(s);let judged=0;
+function clk(){const d=new Date(),t=d.toLocaleTimeString('zh-CN',{hour12:false});$('#tray').textContent=t;$('#clock').textContent='T '+d.toISOString().slice(0,19)}
+setInterval(clk,1000);clk();
+fetch('/api/info').then(r=>r.json()).then(i=>{$('#ver').textContent='v'+i.version;$('#outd').textContent='输出：'+i.out_dir}).catch(()=>{});
+const drop=$('#drop');
+['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('on')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('on')}));
+drop.addEventListener('drop',ev=>run([...ev.dataTransfer.files]));
+$('#pick').addEventListener('change',ev=>run([...ev.target.files]));
+$('#conf').addEventListener('input',e=>$('#confv').textContent=(+e.target.value).toFixed(2));
+$('#conf').addEventListener('change',settings);$('#obj').addEventListener('change',settings);
+function settings(){fetch('/api/settings',{method:'POST',body:JSON.stringify({conf:+$('#conf').value,show_objects:$('#obj').checked})})}
+async function run(files){
+  files=files.filter(f=>/image|jfif/i.test(f.type)||/\.(jpe?g|png|bmp|webp|tiff?|jfif)$/i.test(f.name));
+  for(let i=0;i<files.length;i++){
+    $('#st').textContent=`审判中 ${i+1}/${files.length}：${files[i].name}`;
+    try{const r=await fetch('/api/analyze',{method:'POST',headers:{'X-Filename':encodeURIComponent(files[i].name)},body:files[i]});
+      const j=await r.json(); if(j.error) throw new Error(j.error); show(j);}
+    catch(e){$('#st').textContent='错误：'+e.message}
+  }
+  if(files.length) $('#st').textContent=`完成 ${files.length} 张`;
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function show(r){
+  $('#empty')&&$('#empty').remove();judged++;$('#cnt').textContent=judged;
+  const c=document.createElement('div');c.className='card';
+  const rows=r.people.map((q,i)=>`<tr><td>#${i+1}</td><td>${q.person_conf.toFixed(2)}</td><td>${esc(q.occupation_zh)} <span class="small" style="color:#6fbf8a">(${q.occupation_p.toFixed(2)})</span><br><span class="small" style="color:#6fbf8a">${esc(q.fo_occupation)}</span></td><td class="n">${q.N_FO.toFixed(2)}</td><td class="n">${q.N_GPT.toFixed(2)}</td></tr>`).join('');
+  const verdict=r.people.length?`<div class="big">FO ${r.mean_N_FO.toFixed(2)} · GPT ${r.mean_N_GPT.toFixed(2)}</div>`:`<div class="big">person: 0.00</div><div>画面中没有人。存在必要性：不适用。</div>`;
+  c.innerHTML=`<img src="${r.hud_url}"><div class="meta"><h4>${esc(r.file)}</h4>
+  <div>SCENE ${esc(r.scene.zh)} (${r.scene.p.toFixed(2)}) · PERSON ${r.person_count} · MAX ${r.max_person_conf.toFixed(2)}</div>
+  ${verdict}
+  ${r.people.length?`<table><tr><th></th><th>person</th><th>职业推断</th><th>N_FO</th><th>N_GPT</th></tr>${rows}</table>`:''}
+  <div class="small" style="color:#6fbf8a;margin-top:6px">${r.objects.slice(0,8).map(o=>esc(o.cls)+': '+o.conf.toFixed(2)).join(' · ')}</div></div>`;
+  c.querySelector('img').onclick=()=>{$('#zimg').src=r.hud_url;$('#zoom').style.display='grid'};
+  $('#list').prepend(c);
+}
+let seen=0;
+async function batch(){
+  const folder=$('#folder').value.trim();if(!folder)return;
+  const r=await fetch('/api/batch',{method:'POST',body:JSON.stringify({folder})});const j=await r.json();
+  if(j.error){$('#bstat').textContent=j.error;return}
+  $('#bstat').textContent='输出到 '+j.out_dir;seen=0;poll();
+}
+async function poll(){
+  const s=await (await fetch('/api/status')).json();
+  $('#prog').style.width=(s.total?100*s.done/s.total:0)+'%';
+  $('#st').textContent=s.running?`批处理 ${s.done}/${s.total}：${s.current}`:`批处理完成 ${s.done}/${s.total}`+(s.errors.length?`，${s.errors.length} 张出错`:'');
+  for(;seen<s.results.length;seen++) show(s.results[seen]);
+  if(s.running) setTimeout(poll,800);
+}
+function openOut(){fetch('/api/open_output',{method:'POST'})}
+function quitApp(){fetch('/api/quit',{method:'POST'}).finally(()=>{document.body.innerHTML='<div style="color:#39ff88;font:16px Consolas;padding:40px">存在必要性 已退出。可以关闭此页面。</div>'})}
+</script>
+</body>
+</html>

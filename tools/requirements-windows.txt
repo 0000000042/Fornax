@@ -1,0 +1,10 @@
+numpy
+onnxruntime
+pillow
+flatbuffers
+protobuf
+packaging
+coloredlogs
+humanfriendly
+pyreadline3
+msvc-runtime
