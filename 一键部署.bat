@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 title Fornax - one-click install
 echo ==================================================
 echo    Fornax  one-click install / update
