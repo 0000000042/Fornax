@@ -11,6 +11,7 @@
 """
 import csv
 import datetime as _dt
+from functools import lru_cache
 import json
 import os
 
@@ -33,12 +34,14 @@ COCO = ["person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "t
 
 CLIP_MEAN = np.array([0.48145466, 0.4578275, 0.40821073], dtype=np.float32)
 CLIP_STD = np.array([0.26862954, 0.26130258, 0.27577711], dtype=np.float32)
-VERSION = "1.0.0"
+VERSION = "1.1.0"
+STREET_PERSON_CONF = 0.75
 
 RED = (230, 40, 40)
 GREY = (170, 170, 170)
 
 
+@lru_cache(maxsize=32)
 def _font(size):
     for p in [r"C:\Windows\Fonts\msyh.ttc", r"C:\Windows\Fonts\msyhbd.ttc", r"C:\Windows\Fonts\simhei.ttf",
               "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
@@ -59,18 +62,26 @@ class Engine:
         self.conf = conf
         self.iou = iou
         self.show_objects = show_objects
-        so = ort.SessionOptions()
-        so.log_severity_level = 3
-        prov = ["CPUExecutionProvider"]
-        self.yolo = ort.InferenceSession(os.path.join(root, "models", "yolo11n.onnx"), so, providers=prov)
-        self.clip = ort.InferenceSession(os.path.join(root, "models", "clip_vitb32_visual_int8.onnx"), so,
-                                         providers=prov)
+        self.person_floor = 0.0
+        self.model_dir = os.environ.get("FORNAX_MODEL_DIR") or os.path.join(root, "models")
+        self.yolo = None
+        self.clip = None
         data = os.path.join(root, "app", "data")
         self.text = np.load(os.path.join(data, "text_embeds.npy"))
         ids = json.load(open(os.path.join(data, "text_classes.json"), encoding="utf-8"))
         occ = {o["id"]: o for o in as_dicts()}
         self.classes = [occ[i] for i in ids]
         self._load_scores(data)
+
+    def _session(self, filename):
+        options = ort.SessionOptions()
+        options.log_severity_level = 3
+        options.intra_op_num_threads = min(2, os.cpu_count() or 1)
+        options.inter_op_num_threads = 1
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        options.enable_cpu_mem_arena = False
+        return ort.InferenceSession(os.path.join(self.model_dir, filename), options,
+                                    providers=["CPUExecutionProvider"])
 
     # ------------------------------------------------------------------ 数据库
     def _load_scores(self, data):
@@ -104,16 +115,18 @@ class Engine:
     def detect(self, img):
         w0, h0 = img.size
         s = 640 / max(w0, h0)
-        nw, nh = int(round(w0 * s)), int(round(h0 * s))
+        nw, nh = max(1, round(w0 * s)), max(1, round(h0 * s))
         canvas = Image.new("RGB", (640, 640), (114, 114, 114))
         px, py = (640 - nw) // 2, (640 - nh) // 2
         canvas.paste(img.resize((nw, nh), Image.BILINEAR), (px, py))
         x = np.asarray(canvas, dtype=np.float32).transpose(2, 0, 1)[None] / 255.0
+        if self.yolo is None:
+            self.yolo = self._session("yolo11n.onnx")
         out = self.yolo.run(None, {self.yolo.get_inputs()[0].name: x})[0][0].T  # (8400, 84)
         cls_scores = out[:, 4:]
         cls = cls_scores.argmax(1)
         conf = cls_scores.max(1)
-        keep = conf >= self.conf
+        keep = (conf >= self.conf) & ((cls != 0) | (conf >= self.person_floor))
         boxes, conf, cls = out[keep, :4], conf[keep], cls[keep]
         xyxy = np.stack([boxes[:, 0] - boxes[:, 2] / 2, boxes[:, 1] - boxes[:, 3] / 2,
                          boxes[:, 0] + boxes[:, 2] / 2, boxes[:, 1] + boxes[:, 3] / 2], 1)
@@ -134,14 +147,23 @@ class Engine:
     def _clip_prep(self, img):
         w, h = img.size
         s = 224 / min(w, h)
-        im = img.resize((max(224, int(round(w * s))), max(224, int(round(h * s)))), Image.BICUBIC)
-        w, h = im.size
-        l, t = (w - 224) // 2, (h - 224) // 2
-        a = np.asarray(im.crop((l, t, l + 224, t + 224)), dtype=np.float32) / 255.0
+        # Request only the central region required by CLIP, including the
+        # half-pixel offset from its rounded resize and integer center crop.
+        nw, nh = max(224, round(w * s)), max(224, round(h * s))
+        left, top = (nw - 224) // 2, (nh - 224) // 2
+        box = (left * w / nw, top * h / nh, (left + 224) * w / nw, (top + 224) * h / nh)
+        if max(nw, nh) > 2048:
+            im = img.resize((224, 224), Image.Resampling.BICUBIC, box=box)
+        else:
+            resized = img.resize((nw, nh), Image.Resampling.BICUBIC)
+            im = resized.crop((left, top, left + 224, top + 224))
+        a = np.asarray(im, dtype=np.float32) / 255.0
         return ((a - CLIP_MEAN) / CLIP_STD).transpose(2, 0, 1)
 
     def classify(self, imgs):
         x = np.stack([self._clip_prep(i) for i in imgs]).astype(np.float32)
+        if self.clip is None:
+            self.clip = self._session("clip_vitb32_visual_int8.onnx")
         e = self.clip.run(None, {"pixel_values": x})[0]
         e = e / np.linalg.norm(e, axis=1, keepdims=True)
         logits = 100.0 * e @ self.text.T
@@ -151,7 +173,10 @@ class Engine:
 
     # ------------------------------------------------------------------ 主流程
     def analyze(self, path):
-        img = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+        with Image.open(path) as source:
+            img = ImageOps.exif_transpose(source)
+            if img.mode != "RGB":
+                img = img.convert("RGB")
         w, h = img.size
         dets = self.detect(img)
         persons = [d for d in dets if d["cls"] == "person"]
@@ -163,16 +188,14 @@ class Engine:
 
         people = []
         if persons:
-            crops = []
+            work_mask = np.array([0.0 if c["id"] == "empty" else 1.0 for c in self.classes])
             for d in persons:
                 x0, y0, x1, y1 = d["box"]
                 bw, bh = x1 - x0, y1 - y0
                 cx0, cy0 = max(0, x0 - 0.25 * bw), max(0, y0 - 0.15 * bh)
                 cx1, cy1 = min(w, x1 + 0.25 * bw), min(h, y1 + 0.15 * bh)
-                crops.append(img.crop((int(cx0), int(cy0), max(int(cx0) + 2, int(cx1)), max(int(cy0) + 2, int(cy1)))))
-            crop_p = self.classify(crops)
-            work_mask = np.array([0.0 if c["id"] == "empty" else 1.0 for c in self.classes])
-            for d, cp in zip(persons, crop_p):
+                crop = img.crop((int(cx0), int(cy0), max(int(cx0) + 2, int(cx1)), max(int(cy0) + 2, int(cy1))))
+                cp = self.classify([crop])[0]
                 p = 0.7 * cp + 0.3 * scene_p
                 p = p * work_mask
                 p = p / p.sum()
@@ -189,7 +212,7 @@ class Engine:
             "time": _dt.datetime.now().isoformat(timespec="seconds"),
             "engine": {"version": VERSION, "detector": "YOLO11n (COCO, ONNX)",
                        "classifier": "CLIP ViT-B/32 openai (ONNX int8)",
-                       "conf_threshold": self.conf, "iou_threshold": self.iou},
+                       "conf_threshold": self.conf, "person_threshold": max(self.person_floor, self.conf), "iou_threshold": self.iou},
             "max_person_conf": round(max([d["conf"] for d in persons], default=0.0), 4),
             "person_count": len(persons),
             "scene": {"id": scene["id"], "zh": scene["zh"], "p": round(float(scene_p[scene_i]), 4),
@@ -205,8 +228,8 @@ class Engine:
         return img, result
 
     # ------------------------------------------------------------------ HUD
-    def render(self, img, r):
-        im = img.copy()
+    def render(self, img, r, *, inplace=False):
+        im = img if inplace else img.copy()
         W, H = im.size
         k = max(W, H) / 1600.0
         dr = ImageDraw.Draw(im)
@@ -253,7 +276,7 @@ class Engine:
 
     def process(self, path, out_dir):
         img, r = self.analyze(path)
-        hud = self.render(img, r)
+        hud = self.render(img, r, inplace=True)
         stem = os.path.splitext(os.path.basename(path))[0]
         os.makedirs(out_dir, exist_ok=True)
         jp = os.path.join(out_dir, stem + "_必要性.jpg")

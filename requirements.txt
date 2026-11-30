@@ -1,10 +1,4 @@
-# 运行（Windows 已打包在 runtime.zip）
-numpy
-onnxruntime
-pillow
-
-# 仅在重新导出模型、重算文本向量时需要
-torch
-open_clip_torch
-ultralytics
-onnx
+# Windows x64 CPU inference
+numpy>=1.26,<3
+onnxruntime>=1.17,<2
+Pillow>=10

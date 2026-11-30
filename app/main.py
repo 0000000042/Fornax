@@ -14,6 +14,7 @@ import socket
 import sys
 import threading
 import time
+from uuid import uuid4
 import traceback
 import urllib.parse
 import webbrowser
@@ -23,7 +24,7 @@ APP = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(APP)
 sys.path.insert(0, APP)
 
-from necessity.engine import Engine, VERSION  # noqa: E402
+from necessity.engine import Engine, VERSION, STREET_PERSON_CONF  # noqa: E402
 
 IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff", ".jfif"}
 OUT_DIR = os.path.join(ROOT, "输出")
@@ -31,7 +32,8 @@ IN_DIR = os.path.join(ROOT, "输入")
 LOG = os.path.join(ROOT, "运行日志.txt")
 
 _engine = None
-_lock = threading.Lock()
+_lock = threading.RLock()
+_batch_lock = threading.Lock()
 _batch = {"running": False, "done": 0, "total": 0, "current": "", "errors": [], "results": []}
 
 
@@ -42,9 +44,10 @@ def log(msg):
 
 def engine():
     global _engine
-    if _engine is None:
-        _engine = Engine(ROOT)
-    return _engine
+    with _lock:
+        if _engine is None:
+            _engine = Engine(ROOT)
+        return _engine
 
 
 SUMMARY_FIELDS = ["file", "time", "person_count", "max_person_conf", "scene", "scene_p",
@@ -65,27 +68,36 @@ def append_summary(r, out_dir):
                     "occupations": "; ".join(q["occupation_zh"] for q in r["people"])})
 
 
-def run_one(path, out_dir=OUT_DIR):
+def run_one(path, out_dir=OUT_DIR, *, summary_dir=None):
     with _lock:
         r = engine().process(path, out_dir)
-    append_summary(r, out_dir)
-    return r
+        append_summary(r, summary_dir or out_dir)
+        return r
 
 
-def run_batch(folder, out_dir):
-    files = [os.path.join(folder, f) for f in sorted(os.listdir(folder))
-             if os.path.splitext(f)[1].lower() in IMG_EXT]
-    _batch.update(running=True, done=0, total=len(files), current="", errors=[], results=[])
-    for p in files:
-        _batch["current"] = os.path.basename(p)
-        try:
-            r = run_one(p, out_dir)
-            _batch["results"].append(_brief(r))
-        except Exception as e:  # noqa: BLE001
-            _batch["errors"].append(f"{os.path.basename(p)}: {e}")
-            log(traceback.format_exc())
-        _batch["done"] += 1
-    _batch["running"] = False
+def run_batch(folder, out_dir, keep_results=True):
+    with _batch_lock:
+        _batch.update(running=True, done=0, total=0, current="", errors=[], results=[])
+    try:
+        files = [os.path.join(folder, f) for f in sorted(os.listdir(folder))
+                 if os.path.splitext(f)[1].lower() in IMG_EXT]
+        _batch["total"] = len(files)
+        for path in files:
+            _batch["current"] = os.path.basename(path)
+            try:
+                result = run_one(path, out_dir)
+                if keep_results:
+                    with _batch_lock:
+                        _batch["results"].append(_brief(result))
+            except Exception as error:
+                _batch["errors"].append(f"{os.path.basename(path)}: {error}")
+                log(traceback.format_exc())
+            _batch["done"] += 1
+    except OSError as error:
+        _batch["errors"].append(str(error))
+        log(traceback.format_exc())
+    finally:
+        _batch["running"] = False
 
 
 def _brief(r):
@@ -116,15 +128,24 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, f.read(), "text/html; charset=utf-8")
         if u.path == "/api/info":
             e = engine()
-            return self._send(200, {"version": VERSION, "out_dir": OUT_DIR, "fo_mean": e.fo_mean,
+            return self._send(200, {"version": VERSION, "out_dir": OUT_DIR, "conf": e.conf,
+                                    "street": bool(e.person_floor), "show_objects": e.show_objects, "fo_mean": e.fo_mean,
                                     "el_mean": e.el_mean, "n_fo": len(e.fo), "n_el": len(e.el),
                                     "classes": [{"id": c["id"], "zh": c["zh"], "work": c["work"]} for c in e.classes]})
         if u.path == "/api/status":
-            return self._send(200, _batch)
+            try:
+                cursor = max(0, int(urllib.parse.parse_qs(u.query).get("after", [0])[0]))
+            except ValueError:
+                return self._send(400, {"error": "invalid cursor"})
+            with _batch_lock:
+                state = dict(_batch, results=_batch["results"][cursor:], errors=_batch["errors"][:])
+            return self._send(200, state)
         if u.path.startswith("/file/"):
             rel = urllib.parse.unquote(u.path[len("/file/"):])
-            p = os.path.normpath(os.path.join(ROOT, rel))
-            if not p.startswith(os.path.normpath(ROOT)) or not os.path.isfile(p):
+            p = os.path.realpath(os.path.join(ROOT, rel))
+            base = os.path.realpath(OUT_DIR) + os.sep
+            if (not os.path.normcase(p).startswith(os.path.normcase(base))
+                    or not p.lower().endswith(".jpg") or not os.path.isfile(p)):
                 return self._send(404, {"error": "not found"})
             with open(p, "rb") as f:
                 return self._send(200, f.read(), "image/jpeg")
@@ -132,34 +153,66 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urllib.parse.urlparse(self.path)
-        n = int(self.headers.get("Content-Length", 0))
-        body = self.rfile.read(n) if n else b""
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            if n < 0:
+                raise ValueError
+        except ValueError:
+            return self._send(400, {"error": "invalid content length"})
+        body = b""
+        if u.path != "/api/analyze" and n:
+            body = self.rfile.read(n)
         try:
             if u.path == "/api/analyze":
                 name = urllib.parse.unquote(self.headers.get("X-Filename", "upload.jpg"))
                 name = os.path.basename(name) or "upload.jpg"
                 os.makedirs(IN_DIR, exist_ok=True)
-                p = os.path.join(IN_DIR, name)
-                with open(p, "wb") as f:
-                    f.write(body)
-                return self._send(200, _brief(run_one(p)))
+                with _lock:
+                    output = OUT_DIR
+                    upload_dir = IN_DIR
+                    stem = os.path.splitext(name)[0]
+                    if (os.path.exists(os.path.join(IN_DIR, name))
+                            or os.path.exists(os.path.join(OUT_DIR, stem + "_必要性.jpg"))):
+                        suffix = uuid4().hex
+                        upload_dir = os.path.join(IN_DIR, suffix)
+                        output = os.path.join(OUT_DIR, suffix)
+                    os.makedirs(upload_dir, exist_ok=True)
+                    path = os.path.join(upload_dir, name)
+                    with open(path, "wb") as file:
+                        remaining = n
+                        while remaining:
+                            chunk = self.rfile.read(min(remaining, 1024 * 1024))
+                            if not chunk:
+                                raise ValueError("图片上传中断")
+                            file.write(chunk)
+                            remaining -= len(chunk)
+                    result = run_one(path, output, summary_dir=OUT_DIR)
+                return self._send(200, _brief(result))
             if u.path == "/api/batch":
                 req = json.loads(body or b"{}")
                 folder = req.get("folder", "").strip().strip('"')
                 if not os.path.isdir(folder):
                     return self._send(400, {"error": f"找不到文件夹：{folder}"})
-                if _batch["running"]:
-                    return self._send(409, {"error": "已有批处理在运行"})
+                with _batch_lock:
+                    if _batch["running"]:
+                        return self._send(409, {"error": "已有批处理在运行"})
+                    _batch.update(running=True, done=0, total=0, results=[], errors=[], current="")
                 out = os.path.join(OUT_DIR, os.path.basename(os.path.normpath(folder)) + "_" + time.strftime("%Y%m%d-%H%M%S"))
                 threading.Thread(target=run_batch, args=(folder, out), daemon=True).start()
                 return self._send(200, {"ok": True, "out_dir": out})
             if u.path == "/api/settings":
                 req = json.loads(body or b"{}")
                 e = engine()
-                if "conf" in req:
-                    e.conf = float(req["conf"])
-                if "show_objects" in req:
-                    e.show_objects = bool(req["show_objects"])
+                with _lock:
+                    if "conf" in req:
+                        value = float(req["conf"])
+                        if not 0.05 <= value <= 1:
+                            return self._send(400, {"error": "阈值须为 0.05–1"})
+                        e.conf = value
+                    if "street" in req:
+                        e.person_floor = STREET_PERSON_CONF if req["street"] else 0
+                    if "show_objects" in req:
+                        e.show_objects = bool(req["show_objects"])
                 return self._send(200, {"conf": e.conf, "show_objects": e.show_objects})
             if u.path == "/api/open_output":
                 os.makedirs(OUT_DIR, exist_ok=True)
@@ -192,21 +245,22 @@ def main():
     ap.add_argument("--input", help="批处理：图片文件夹")
     ap.add_argument("--output", help="批处理：输出文件夹（默认为软件目录下的 输出）")
     ap.add_argument("--conf", type=float, default=0.25)
+    ap.add_argument("--street", action="store_true", help="街景行人精确模式")
     ap.add_argument("--no-browser", action="store_true")
     a = ap.parse_args()
+    engine().conf = a.conf
+    engine().person_floor = STREET_PERSON_CONF if a.street else 0
     if a.input:
         out = a.output or os.path.join(OUT_DIR, os.path.basename(os.path.normpath(a.input)))
-        engine().conf = a.conf
-        run_batch(a.input, out)
+        run_batch(a.input, out, keep_results=False)
         print(f"Done {_batch['done']}/{_batch['total']} -> {out}")
         for e in _batch["errors"]:
             print("Error:", e)
-        return
+        return int(bool(_batch["errors"]))
     port = free_port()
     srv = ThreadingHTTPServer(("127.0.0.1", port), H)
-    url = f"http://127.0.0.1:{port}/"
+    url = f"http://127.0.0.1:{srv.server_port}/"
     log(f"启动 {url}")
-    threading.Thread(target=engine, daemon=True).start()
     if not a.no_browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     print("Necessity is running at", url)
@@ -216,7 +270,7 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
     except Exception:  # noqa: BLE001
         log(traceback.format_exc())
         raise
