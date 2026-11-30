@@ -1,13 +1,12 @@
 """存在必要性 · 入口
 
-双击桌面文件夹里的「启动 存在必要性.bat」即可：会在本机 127.0.0.1 开一个本地页面并自动打开浏览器。
+默认启动本地桌面窗口。--web 或 --no-browser 可运行旧版网页服务。
 不联网，不上传任何图片；所有计算都在这台电脑上完成。
 
 命令行批处理：
     python app\\main.py --input D:\\照片\\捷运 --output D:\\结果
 """
 import argparse
-import csv
 import json
 import os
 import socket
@@ -26,7 +25,7 @@ sys.path.insert(0, APP)
 
 from necessity.engine import Engine, VERSION, STREET_PERSON_CONF  # noqa: E402
 
-IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff", ".jfif"}
+from necessity.results import IMG_EXT, append_summary
 OUT_DIR = os.path.join(ROOT, "输出")
 IN_DIR = os.path.join(ROOT, "输入")
 LOG = os.path.join(ROOT, "运行日志.txt")
@@ -48,24 +47,6 @@ def engine():
         if _engine is None:
             _engine = Engine(ROOT)
         return _engine
-
-
-SUMMARY_FIELDS = ["file", "time", "person_count", "max_person_conf", "scene", "scene_p",
-                  "mean_N_FO", "mean_N_GPT", "occupations"]
-
-
-def append_summary(r, out_dir):
-    path = os.path.join(out_dir, "汇总.csv")
-    new = not os.path.exists(path)
-    with open(path, "a", newline="", encoding="utf-8-sig") as f:
-        w = csv.DictWriter(f, fieldnames=SUMMARY_FIELDS)
-        if new:
-            w.writeheader()
-        w.writerow({"file": r["file"], "time": r["time"], "person_count": r["person_count"],
-                    "max_person_conf": r["max_person_conf"], "scene": r["scene"]["zh"],
-                    "scene_p": r["scene"]["p"], "mean_N_FO": r.get("mean_N_FO", ""),
-                    "mean_N_GPT": r.get("mean_N_GPT", ""),
-                    "occupations": "; ".join(q["occupation_zh"] for q in r["people"])})
 
 
 def run_one(path, out_dir=OUT_DIR, *, summary_dir=None):
@@ -247,7 +228,12 @@ def main():
     ap.add_argument("--conf", type=float, default=0.25)
     ap.add_argument("--street", action="store_true", help="街景行人精确模式")
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--web", action="store_true", help="启动旧版本地网页界面")
     a = ap.parse_args()
+    if not (a.input or a.web or a.no_browser):
+        from native_ui import run
+        run(ROOT, output_dir=a.output or OUT_DIR, conf=a.conf, street=a.street)
+        return 0
     engine().conf = a.conf
     engine().person_floor = STREET_PERSON_CONF if a.street else 0
     if a.input:

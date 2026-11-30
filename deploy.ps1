@@ -1,13 +1,17 @@
 ﻿# Fornax（存在必要性）一键部署 · Windows 10/11 64 位
 # 不需要 Python，不需要管理员权限。装到 %USERPROFILE%\DFY\Fornax，并在桌面和开始菜单建快捷方式。
 # 再运行一次 = 更新/修复（已下载的文件会跳过，断了的下载会续传）。
+param(
+  [string]$InstallRoot = (Join-Path $env:USERPROFILE 'DFY\Fornax'),
+  [switch]$NoLaunch,
+  [switch]$NoShortcuts
+)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
-$Owner = '0000000042'; $Repo = 'Fornax'; $Tag = 'v1.0.0'
+$Owner = '0000000042'; $Repo = 'Fornax'; $Tag = 'v1.2.0'
 $Name  = 'Fornax 存在必要性'
-$Root  = Join-Path $env:USERPROFILE 'DFY'
-$Dest  = Join-Path $Root $Repo
+$Dest  = [IO.Path]::GetFullPath($InstallRoot)
 $Base  = "https://github.com/$Owner/$Repo/releases/download/$Tag"
 $NeedGB = 1
 
@@ -71,20 +75,21 @@ interface IDfyPersistFile {
   void GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string f);
 }
 public static class DfyLnk {
-  public static void Make(string lnk, string target, string wd, string icon) {
+  public static void Make(string lnk, string target, string wd, string icon, string arguments) {
     var l = (IDfyShellLinkW)new DfyCShellLink();
     l.SetPath(target); l.SetWorkingDirectory(wd);
+    if (!String.IsNullOrEmpty(arguments)) l.SetArguments(arguments);
     if (!String.IsNullOrEmpty(icon)) l.SetIconLocation(icon, 0);
     ((IDfyPersistFile)l).Save(lnk, true);
   }
 }
 "@
-function Shortcut([string]$Title, [string]$Target, [string]$Icon) {
+function Shortcut([string]$Title, [string]$Target, [string]$Icon, [string]$Arguments = '') {
   $dirs = @([Environment]::GetFolderPath('Desktop'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'DFY'))
   foreach ($d in $dirs) {
     if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
     $wd = if (Test-Path -LiteralPath $Target -PathType Container) { $Target } else { Split-Path $Target }
-    [DfyLnk]::Make((Join-Path $d "$Title.lnk"), $Target, $wd, $Icon)
+    [DfyLnk]::Make((Join-Path $d "$Title.lnk"), $Target, $wd, $Icon, $Arguments)
   }
 }
 
@@ -97,17 +102,30 @@ try {
   New-Item -ItemType Directory -Force -Path $Dest | Out-Null
   $dl = Join-Path $Dest '_download'
 
-  Fetch "$Base/Fornax-win64.zip" (Join-Path $dl 'Fornax-win64.zip')
-  Unzip (Join-Path $dl 'Fornax-win64.zip') $Dest
-  $Launch = Join-Path $Dest '启动 存在必要性.bat'
-  $out = Join-Path $Dest '输出'; New-Item -ItemType Directory -Force -Path $out | Out-Null
-  Shortcut $Name $Launch ''
-  Shortcut "$Name 输出" $out ''
-
-  Say ''
-  Say "完成！Done! 桌面快捷方式 / Desktop shortcut: $Name" 'Green'
-  Say "程序文件在：$Dest"
-  Start-Process -FilePath $Launch -WorkingDirectory (Split-Path $Launch)
+  $archive = Join-Path $dl "Fornax-$Tag-win64.zip"
+  $expected = '577345e6d626537174ed136338244aefacbe82e933f96f1ce35fce51900f364f'
+  Fetch "$Base/Fornax-win64.zip" $archive
+  if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) {
+    throw "校验失败，请移除缓存文件后重试：$archive"
+  }
+  $app = Join-Path $Dest "desktop\$Tag"
+  if (!(Test-Path -LiteralPath (Join-Path $app 'Fornax.exe'))) {
+    $stage = Join-Path $Dest ("_setup-" + [Guid]::NewGuid().ToString('N'))
+    Unzip $archive $stage
+    if (!(Test-Path -LiteralPath (Join-Path $stage 'Fornax.exe'))) { throw 'Fornax.exe missing' }
+    New-Item -ItemType Directory -Force (Split-Path $app) | Out-Null
+    [IO.Directory]::Move($stage, $app)
+  }
+  $launch = Join-Path $app 'Fornax.exe'
+  $out = Join-Path $Dest '输出'
+  New-Item -ItemType Directory -Force $out | Out-Null
+  $arguments = '--output "' + $out + '"'
+  if (!$NoShortcuts) {
+    Shortcut $Name $launch $launch $arguments
+    Shortcut "$Name 输出" $out ''
+  }
+  Say "已安装：$launch" 'Green'
+  if (!$NoLaunch) { Start-Process -FilePath $launch -ArgumentList $arguments -WorkingDirectory $app }
   exit 0
 } catch {
   Say ''

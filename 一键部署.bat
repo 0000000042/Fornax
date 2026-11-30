@@ -1,9 +1,5 @@
 @echo off
 chcp 65001 >nul
-if exist "%~dp0app\main.py" if exist "%~dp0tools\prepare-cpu.ps1" (
-  call "%~dp0启动 存在必要性.bat" %*
-  exit /b
-)
 title Fornax - one-click install
 echo ==================================================
 echo    Fornax  one-click install / update
@@ -22,7 +18,8 @@ if not exist "%PS1%" (
   goto end
 )
 :run
-powershell -NoProfile -ExecutionPolicy Bypass -File "%PS1%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%PS1%" %*
+exit /b %errorlevel%
 :end
 echo.
 pause
