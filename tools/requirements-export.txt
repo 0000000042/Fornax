@@ -1,0 +1,13 @@
+# 只在重新导出模型、重算 CLIP 文本向量时需要（tools/build_assets.py）；运行和打包程序都不需要。
+# 用单独的虚拟环境，不要装进运行环境（torch 约 1 GB）：
+#   python -m venv .venv-export
+#   .venv-export\Scripts\python -m pip install -r tools\requirements-export.txt
+#   .venv-export\Scripts\python tools\build_assets.py
+numpy>=1.26,<3
+Pillow>=10
+torch>=2.5             # torch.onnx.export(..., dynamo=False)
+open_clip_torch>=2.24  # ViT-B-32 / openai 权重
+ultralytics>=8.3       # YOLO11
+onnx>=1.16
+onnxslim               # ultralytics export(simplify=True)
+onnxruntime>=1.17,<2   # onnxruntime.quantization.quantize_dynamic（int8 视觉编码器）

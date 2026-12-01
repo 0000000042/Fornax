@@ -1,6 +1,8 @@
 """在开发机上运行一次：导出 ONNX 模型、预计算 CLIP 文本向量。
-运行环境：Linux / Windows 均可，需要 torch、open_clip_torch、ultralytics、onnx、onnxruntime。
+运行环境：Linux / Windows 均可，依赖见 tools/requirements-export.txt（torch、open_clip_torch、ultralytics、onnx、
+onnxslim、onnxruntime），建议装在单独的虚拟环境里：
 
+    python -m pip install -r tools/requirements-export.txt
     python tools/build_assets.py
 
 产物：

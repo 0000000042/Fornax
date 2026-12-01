@@ -123,7 +123,13 @@ runtime\python\python.exe app\main.py --input "D:\照片\捷运早高峰" --outp
 | `deps\` | 所有依赖的原始安装包（不在仓库中，见 tools/requirements-windows.txt） |
 | `tools\` | 重新导出模型、重建运行环境的脚本 |
 
-修改 `occupations.py` 里的类别或提示词后，需要在装有 torch 的电脑上运行 `tools\build_assets.py` 重新生成文本向量。
+修改 `occupations.py` 里的类别或提示词后，需要重新生成文本向量（和模型）。导出用的依赖（torch、open_clip_torch、ultralytics、onnx 等，约 1 GB）单独列在 `tools\requirements-export.txt`，建议装在单独的虚拟环境里：
+
+```powershell
+python -m venv .venv-export
+.venv-export\Scripts\python -m pip install -r tools\requirements-export.txt
+.venv-export\Scripts\python tools\build_assets.py
+```
 
 ## 数据来源
 

@@ -16,9 +16,9 @@ import json
 import os
 
 import numpy as np
-import onnxruntime as ort
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+import dfy_runtime
 from .occupations import as_dicts
 
 COCO = ["person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat",
@@ -35,6 +35,10 @@ COCO = ["person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "t
 CLIP_MEAN = np.array([0.48145466, 0.4578275, 0.40821073], dtype=np.float32)
 CLIP_STD = np.array([0.26862954, 0.26130258, 0.27577711], dtype=np.float32)
 VERSION = "1.1.0"
+# 街景行人精确模式的 person 下限：YOLO11n + 本引擎的 Pillow letterbox，在 Penn-Fudan 上用 tools/fit_detection.py
+# 拟合（FudanPed 拟合、PennPed 留出评估）。Cetus / Sextans 用 YOLO11s 和 OpenCV 式缩放，校准值是 0.81，两者不通用。
+# 2026-12 用 dfy_runtime 复核：0.75，留出 F1 0.832 → 0.931（误检 105 → 8）。通用 coco128 拟合出 0.20 但留出 F1
+# 反而略降（0.640 → 0.637），所以普通模式保持 0.25。
 STREET_PERSON_CONF = 0.75
 
 RED = (230, 40, 40)
@@ -74,14 +78,9 @@ class Engine:
         self._load_scores(data)
 
     def _session(self, filename):
-        options = ort.SessionOptions()
-        options.log_severity_level = 3
-        options.intra_op_num_threads = min(2, os.cpu_count() or 1)
-        options.inter_op_num_threads = 1
-        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
-        options.enable_cpu_mem_arena = False
-        return ort.InferenceSession(os.path.join(self.model_dir, filename), options,
-                                    providers=["CPUExecutionProvider"])
+        # CPU on every machine: the int8 CLIP has no fast DirectML kernels and YOLO11n is already ~0.1 s on an
+        # L480. Threads follow the performance cores (dfy_runtime); 8 crops per call is the measured optimum.
+        return dfy_runtime.Model(os.path.join(self.model_dir, filename), allow_gpu=False, cpu_batch=8)
 
     # ------------------------------------------------------------------ 数据库
     def _load_scores(self, data):
@@ -161,10 +160,10 @@ class Engine:
         return ((a - CLIP_MEAN) / CLIP_STD).transpose(2, 0, 1)
 
     def classify(self, imgs):
-        x = np.stack([self._clip_prep(i) for i in imgs]).astype(np.float32)
         if self.clip is None:
             self.clip = self._session("clip_vitb32_visual_int8.onnx")
-        e = self.clip.run(None, {"pixel_values": x})[0]
+        output = self.clip.get_outputs()[0].name
+        e = self.clip.run_batched(output, "pixel_values", [self._clip_prep(i) for i in imgs])
         e = e / np.linalg.norm(e, axis=1, keepdims=True)
         logits = 100.0 * e @ self.text.T
         logits -= logits.max(1, keepdims=True)
@@ -189,13 +188,14 @@ class Engine:
         people = []
         if persons:
             work_mask = np.array([0.0 if c["id"] == "empty" else 1.0 for c in self.classes])
+            crops = []
             for d in persons:
                 x0, y0, x1, y1 = d["box"]
                 bw, bh = x1 - x0, y1 - y0
                 cx0, cy0 = max(0, x0 - 0.25 * bw), max(0, y0 - 0.15 * bh)
                 cx1, cy1 = min(w, x1 + 0.25 * bw), min(h, y1 + 0.15 * bh)
-                crop = img.crop((int(cx0), int(cy0), max(int(cx0) + 2, int(cx1)), max(int(cy0) + 2, int(cy1))))
-                cp = self.classify([crop])[0]
+                crops.append(img.crop((int(cx0), int(cy0), max(int(cx0) + 2, int(cx1)), max(int(cy0) + 2, int(cy1)))))
+            for d, cp in zip(persons, self.classify(crops)):            # 8 crops per CPU call
                 p = 0.7 * cp + 0.3 * scene_p
                 p = p * work_mask
                 p = p / p.sum()
