@@ -34,7 +34,7 @@ COCO = ["person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "t
 
 CLIP_MEAN = np.array([0.48145466, 0.4578275, 0.40821073], dtype=np.float32)
 CLIP_STD = np.array([0.26862954, 0.26130258, 0.27577711], dtype=np.float32)
-VERSION = "1.1.0"
+VERSION = "1.3.0"
 # 街景行人精确模式的 person 下限：YOLO11n + 本引擎的 Pillow letterbox，在 Penn-Fudan 上用 tools/fit_detection.py
 # 拟合（FudanPed 拟合、PennPed 留出评估）。Cetus / Sextans 用 YOLO11s 和 OpenCV 式缩放，校准值是 0.81，两者不通用。
 # 2026-12 用 dfy_runtime 复核：0.75，留出 F1 0.832 → 0.931（误检 105 → 8）。通用 coco128 拟合出 0.20 但留出 F1

@@ -10,8 +10,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
-$Owner = '0000000042'; $Repo = 'Fornax'; $Tag = 'v1.2.0'
-$ArchiveSHA256 = '577345e6d626537174ed136338244aefacbe82e933f96f1ce35fce51900f364f'
+$Owner = '0000000042'; $Repo = 'Fornax'; $Tag = 'v1.3.0'
+$ArchiveSHA256 = 'BD797DDB7DA3A2AFE41E59618C7713309DECC5B9ED3669BF87C9502799ED0C16'
 $Name  = 'Fornax 存在必要性'
 $Dest  = [IO.Path]::GetFullPath($InstallRoot)
 $Base  = "https://github.com/$Owner/$Repo/releases/download/$Tag"
@@ -203,7 +203,8 @@ try {
       Fetch "$Base/Fornax-win64.zip" $archive $ArchiveSHA256
     }
     # 先解压到临时目录，完整了再换上去：中途失败不会留下半个程序
-    $stage = Join-Path $Dest ('_setup-' + [Guid]::NewGuid().ToString('N'))
+    # 临时目录名尽量短：_internal 里最深的文件约 90 个字符，整条路径要留在 Windows 的 260 字符限制以内
+    $stage = Join-Path $Dest ('_setup-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
     Unzip $archive $stage
     if (-not (Test-Path -LiteralPath (Join-Path $stage 'Fornax.exe'))) { throw '安装包里没有 Fornax.exe / Fornax.exe missing' }
     if (Test-Path -LiteralPath $app) { Remove-Item -LiteralPath $app -Recurse -Force }

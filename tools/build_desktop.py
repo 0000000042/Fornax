@@ -1,6 +1,6 @@
 """Build the portable Windows x64 desktop application.
 
-Use Python 3.12 x64 with Tk and a clean venv. From the repository root:
+Use Python 3.11 or 3.12 x64 with Tk and a clean venv. From the repository root:
 
     python -m pip install -r tools/requirements-desktop-build.txt
     powershell -ExecutionPolicy Bypass -File tools/prepare-cpu.ps1

@@ -10,7 +10,7 @@ if exist "..\runtime\python.exe" if exist "..\models\yolo11n.onnx" (
   "..\runtime\python.exe" "app\desktop.py" %*
   exit /b
 )
-set "EXE=%USERPROFILE%\DFY\Fornax\desktop\v1.2.0\Fornax.exe"
+set "EXE=%USERPROFILE%\DFY\Fornax\desktop\v1.3.0\Fornax.exe"
 if not exist "%EXE%" (
   powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0deploy.ps1" -NoLaunch
   if errorlevel 1 (
