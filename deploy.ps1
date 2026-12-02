@@ -170,8 +170,11 @@ function Remove-OldVersion([string]$Keep) {
   }
   Get-ChildItem -LiteralPath $Dest -Directory -Filter '_setup-*' -ErrorAction SilentlyContinue |
     ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
-  $legacy = (Test-Path -LiteralPath (Join-Path $Dest 'runtime\python.exe')) -and
-            (Test-Path -LiteralPath (Join-Path $Dest 'app\necessity'))
+  # v1.0 把 Python 解压在 runtime\python\python.exe（还没首次运行时只有 runtime.zip）
+  $legacy = (Test-Path -LiteralPath (Join-Path $Dest 'app\necessity')) -and (
+            (Test-Path -LiteralPath (Join-Path $Dest 'runtime\python\python.exe')) -or
+            (Test-Path -LiteralPath (Join-Path $Dest 'runtime\python.exe')) -or
+            (Test-Path -LiteralPath (Join-Path $Dest 'runtime.zip')))
   if ($legacy) {
     foreach ($item in 'runtime', 'runtime.zip', 'app', 'models', 'tools', '启动 存在必要性.bat',
                       'requirements.txt', 'README.md', 'LICENSE.txt', 'THIRD_PARTY_NOTICES.md') {
